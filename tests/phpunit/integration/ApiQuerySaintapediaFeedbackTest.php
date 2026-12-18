@@ -144,7 +144,7 @@ class ApiQuerySaintapediaFeedbackTest extends ApiTestCase {
 	}
 
 	public function testModuleIsReadOnly(): void {
-		$main = new \ApiMain( new \FauxRequest( [] ) );
+		$main = new \ApiMain( new \MediaWiki\Request\FauxRequest( [] ) );
 		$query = $main->getModuleManager()->getModule( 'query' );
 		$module = $query->getModuleManager()->getModule( 'saintapediafeedback', 'list' );
 		$this->assertFalse( $module->isWriteMode() );

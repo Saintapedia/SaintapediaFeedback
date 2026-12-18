@@ -45,6 +45,18 @@ class CaptchaGate {
 	}
 
 	/**
+	 * ConfirmEdit's Hooks::getInstance() is deprecated since MW 1.47 in favour of
+	 * the ConfirmEditCaptchaFactory service.
+	 */
+	private static function getCaptcha() {
+		$services = MediaWikiServices::getInstance();
+		if ( $services->has( 'ConfirmEditCaptchaFactory' ) ) {
+			return $services->get( 'ConfirmEditCaptchaFactory' )->getGlobalInstance();
+		}
+		return ConfirmEditHooks::getInstance();
+	}
+
+	/**
 	 * Whether this user must solve captcha for this submit.
 	 */
 	public static function mustSolveCaptcha( Config $config, User $user ): bool {
@@ -55,7 +67,7 @@ class CaptchaGate {
 			// Still "must" — API will fail closed.
 			return true;
 		}
-		$captcha = ConfirmEditHooks::getInstance();
+		$captcha = self::getCaptcha();
 		if ( $captcha->canSkipCaptcha( $user, $config ) ) {
 			return false;
 		}
@@ -83,7 +95,7 @@ class CaptchaGate {
 			return false;
 		}
 
-		$captcha = ConfirmEditHooks::getInstance();
+		$captcha = self::getCaptcha();
 		$captcha->setAction( 'saintapediafeedback' );
 		$captcha->setTrigger( 'saintapediafeedback-submit' );
 

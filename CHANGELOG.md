@@ -4,6 +4,15 @@ Releases are tagged. Pin a production wiki to a tag, not to floating `main`.
 
 Versions before 1.8.0 were not changelogged; their history is in git.
 
+## Unreleased
+
+### Fixed
+
+- MediaWiki 1.47 compatibility (still works on 1.43): special page constructor
+  takes only the name (restriction via `getRestriction()`), namespaced `Html`,
+  ConfirmEdit captcha obtained through `ConfirmEditCaptchaFactory` when present,
+  special page alias file added.
+
 ## 1.11.0 — 2026-11-19
 
 Write API for feedback status, so a bot (bot password) can do what the
