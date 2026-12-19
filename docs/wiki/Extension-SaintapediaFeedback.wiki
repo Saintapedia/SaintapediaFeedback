@@ -1,35 +1,27 @@
-<!--
-  Paste this on mediawiki.org as [[Extension:SaintapediaFeedback]].
-  Source of truth in the extension repo: docs/wiki/Extension-SaintapediaFeedback.wiki
-  Reflects SaintapediaFeedback 1.9.0. Style follows Extension:SaintapediaDrilldown.
-
-  Not the same page as docs/wiki/Project-SaintapediaFeedback.wiki — that one is
-  the operator cheat-sheet pasted on your own wiki as Project:SaintapediaFeedback.
--->
 {{Extension
-| status          = stable
-| hook1           = BeforePageDisplay
-| hook2           = SidebarBeforeOutput
-| hook3           = LoadExtensionSchemaUpdates
-| hook4           = PageSaveComplete
-| hook5           = PageDeleteComplete
-| hook6           = PageMoveComplete
-| hook7           = BeforeCreateEchoEvent
-| description     = Reader-facing "Improve this article" feedback widget with an editor triage dashboard
-| author          = [[User:PhotographerTom|Tom O'Neill]], Saintapedia contributors
-| maintainer      = [[User:PhotographerTom|Tom O'Neill]]
-| version         = 1.9.0
-| update          = 2026-09-11
-| mediawiki       = 1.43+
-| php             = 7.4+
+| status         = stable
+| hook1          = BeforePageDisplay
+| hook2          = SidebarBeforeOutput
+| hook3          = LoadExtensionSchemaUpdates
+| hook4          = PageSaveComplete
+| hook5          = PageDeleteComplete
+| hook6          = PageMoveComplete
+| hook7          = BeforeCreateEchoEvent
+| description    = Reader-facing "Improve this article" feedback widget with an editor triage dashboard
+| author         = [[User:PhotographerTom|Tom O'Neill]], Saintapedia contributors
+| maintainer     = [[User:PhotographerTom|Tom O'Neill]]
+| version        = 1.12.0
+| update         = 2026-12-18
+| mediawiki      = 1.43+
+| php            = 8.1+
 | needs-updatephp = Yes
-| license         = GPL-2.0-or-later
-| download        = {{GithubDownload|Saintapedia|SaintapediaFeedback}}
-| readme          = [https://github.com/Saintapedia/SaintapediaFeedback/blob/main/README.md README]
-| changelog       = [https://github.com/Saintapedia/SaintapediaFeedback/blob/main/CHANGELOG.md Changelog]
-| example         = [https://saintapedia.org/ Saintapedia] (widget on articles; the dashboard itself is restricted)
-| rights          = saintapediafeedback-view, saintapediafeedback-viewemail, saintapediafeedback-export
-| parameters      = <nowiki/>
+| license        = GPL-2.0-or-later
+| download       = {{GithubDownload|Saintapedia|SaintapediaFeedback}}
+| readme         = [https://github.com/Saintapedia/SaintapediaFeedback/blob/main/README.md README]
+| changelog      = [https://github.com/Saintapedia/SaintapediaFeedback/blob/main/CHANGELOG.md CHANGELOG]
+| example        = [https://saintapedia.org/ Saintapedia] (widget on articles; the dashboard itself is restricted)
+| rights         = saintapediafeedback-view, saintapediafeedback-viewemail, saintapediafeedback-export, saintapediafeedback-process
+| parameters     =
 * $wgSaintapediaFeedbackMode
 * $wgSaintapediaFeedbackNamespaces
 * $wgSaintapediaFeedbackRateLimit
@@ -54,141 +46,132 @@
 * $wgSaintapediaFeedbackLlmWebhookToken
 * $wgSaintapediaFeedbackLlmBatchSize
 }}
-The '''SaintapediaFeedback''' extension adds a floating '''Improve this article''' button to content pages so readers can report a problem without opening an edit form, and gives editors a triage dashboard at '''Special:SaintapediaFeedback''' to work through what arrives. Submissions are a category plus an optional short comment, anonymous by default, protected by {{ll|Extension:ConfirmEdit|ConfirmEdit}} and a per-IP daily rate limit.
+The '''SaintapediaFeedback''' extension adds a floating '''Improve this article''' button to content pages so readers can report a problem without opening an edit form, and gives editors a triage dashboard at '''Special:SaintapediaFeedback''' to work through what arrives. Submissions are a category (chosen from a fixed list: inaccurate, outdated, needs detail, confusing, missing sources, broken links, other) plus an optional short comment, anonymous by default, protected by {{ll|Extension:ConfirmEdit|ConfirmEdit}} and a per-IP daily rate limit.
 
-It is aimed at wikis whose readers greatly outnumber their editors, where the useful signal — "this is out of date", "this contradicts the infobox" — comes from people who will never edit. A handful of operational preferences can be changed from '''MediaWiki:''' pages without redeploying; access and anti-abuse controls are deliberately LocalSettings.php-only (see [[#User rights|below]]).
+It is aimed at wikis whose readers greatly outnumber their editors, where the useful signal — "this is out of date", "this contradicts the infobox" — comes from people who will never edit. A small number of non-security operational settings can be changed from '''MediaWiki:''' pages without redeploying; access control, the rate limit, and the captcha requirement are configured only in <code>LocalSettings.php</code> (see [[#Configuration|Configuration]]). Developed for [https://saintapedia.org/ Saintapedia].
 
-Developed for [https://saintapedia.org/ Saintapedia].
+Requires MediaWiki '''1.43''' or later; tested on 1.43 and 1.47. Deploy against a [[Version lifecycle|currently supported MediaWiki branch]].
 
 == Features ==
-
 * Floating '''Improve this article''' button on content pages; dismissable per browser tab, restorable from the screen-edge tab or '''Tools → Improve this article'''
 * Category + free-text submission, anonymous by default, with hCaptcha and a per-hashed-IP daily rate limit
-* Editor dashboard: filter by status and category, search, sort, bulk-process, per-article views
-* Audit trail of who processed what, plus optional {{ll|Extension:Echo|Echo}} notifications to a named user list and to page watchers — notifications never carry the raw reader comment, only a link back to the dashboard
+* Editor dashboard: filter by status and category, search, sort, bulk-process, per-article views, plus HTTP export routes (<code>Special:SaintapediaFeedback/export</code> and <code>/export/&lt;pageid&gt;</code>)
+* Per-item audit history at <code>Special:SaintapediaFeedback/detail/&lt;id&gt;</code> (who changed status, when, and the reviewer note)
+* Optional hand-off to a field-level suggestion tool via <code>mw.hook( 'saintapediasuggest.ready' )</code> / <code>saintapediasuggest.open</code> — hidden unless another script answers the hook; no hard dependency
+* Audit trail of who processed what, plus optional {{ll|Extension:Echo|Echo}} notifications to a named user list and to page watchers (notifications point at the dashboard; they do not include the raw reader comment)
 * Optional public '''resolutions''' view — curated summaries of what was done, never raw reader comments
-* Optional contact-email field, gated behind its own user right separately from dashboard access, with an optional retention job to clear old addresses automatically
+* Optional contact-email field, gated behind its own user right, with an optional auto-expiry after a configurable number of days
 * JSON export for offline or LLM-assisted triage, gated behind its own user right
-* Three lower-stakes operational settings overridable from '''MediaWiki:''' pages, cached and invalidated on save/delete/move; access, rate limit, and CAPTCHA-required are LocalSettings.php-only
+* Rate-limit IP hashing uses HMAC over a dedicated rotatable secret plus a UTC-date bucket, so the same address does not hash to a stable identifier across days
+* Optional, off-by-default automated LLM triage pull job, gated behind a master switch; per the project's own documentation this is '''not yet recommended for production use''' (see [[#LLM-assisted triage (experimental)|LLM-assisted triage]])
+* Notice under the page title, for users who can open the dashboard, when the page has new feedback (1.10.0)
+* API for bots and scripts: read with <code>list=saintapediafeedback</code> (1.10.0) and change status with <code>action=saintapediafeedbackupdate</code> (1.11.0); see [[#API|API]]
 * Fails closed: if captcha is required but unavailable, submissions are rejected rather than let through
+* After a row is inserted, Echo/email notification is best-effort: a notifier failure is logged and does not turn a successful submit into an API error (1.9.1)
 
 == Installation ==
-
 {{ExtensionInstall
 |SaintapediaFeedback
 |registration=required
 |db-update=true
 |custom-steps=* Optional: {{ll|Extension:ConfirmEdit|ConfirmEdit}} for captcha, {{ll|Extension:Echo|Echo}} for notifications. Load both before this extension.
 }}
-
-Clone from GitHub:
-
+Clone from GitHub. Pin a production wiki to a tag, not to floating <code>main</code>:
 <syntaxhighlight lang="bash">
 cd extensions/
-git clone https://github.com/Saintapedia/SaintapediaFeedback.git SaintapediaFeedback
+git clone --branch v1.12.0 --depth 1 https://github.com/Saintapedia/SaintapediaFeedback.git SaintapediaFeedback
 </syntaxhighlight>
-
 Add to <code>LocalSettings.php</code>:
-
 <syntaxhighlight lang="php">
 wfLoadExtension( 'SaintapediaFeedback' );
 </syntaxhighlight>
-
-The extension creates its own tables (<code>spf_feedback</code>, <code>spf_feedback_log</code>), so '''<code>update.php</code> must be run''' on install and after upgrades.
+The extension creates its own tables (<code>spf_feedback</code>, <code>spf_feedback_log</code>), so '''<code>update.php</code> must be run''' on install and after upgrades that change schema. 1.9.0 and 1.9.1 themselves do not require a schema change; run it if you are coming from before 1.8.0, or if an earlier <code>update.php</code> aborted mid-patch (see [[#Upgrade notes|Upgrade notes]]).
 
 === Optional dependencies ===
-
 ; {{ll|Extension:ConfirmEdit|ConfirmEdit}}
 : Needed for captcha on submissions. In public mode the extension fails closed — if a captcha is required but ConfirmEdit is not loaded or is misconfigured, the submission is rejected. Use '''real''' hCaptcha keys, not test keys.
 ; {{ll|Extension:Echo|Echo}}
 : Enables notifications to the notify-user list and to watchers of the article. Without Echo, feedback is still recorded; it simply does not notify.
 
 == Configuration ==
+'''Since 1.9.0, dashboard access, the rate limit, and the captcha requirement are configured only in <code>LocalSettings.php</code>.''' Earlier versions exposed these as overridable <code>MediaWiki:</code> pages; that override path has been removed for these three settings specifically because they are security controls. Only notify-users, public counts, and the Talk-page link remain overridable on-wiki (see [[#Wiki config (MediaWiki: pages)|Wiki config]] below).
 
 === Modes ===
-
 <code>$wgSaintapediaFeedbackMode</code> selects a defaults profile rather than a feature set:
-
 {| class="wikitable"
-! Mode !! For !! Captcha !! Rate limit !! Comment length !! Email field !! Dashboard access default
+! Mode !! For !! Captcha !! Rate limit !! Comment length !! Email field !! Default access group
 |-
-| <code>public</code> (default) || Open reader-facing wikis || Required || 5 / IP / day || 500 chars || Off || sysop
+| <code>public</code> (default) || Open reader-facing wikis || Required || 5 / IP / day || 500 chars || Off || <code>sysop</code>
 |-
-| <code>enterprise</code> || Logged-in intranet wikis || Off || 50 / IP / day || 5000 chars || Available || any named account (option C)
+| <code>enterprise</code> || Logged-in intranet wikis || Off || 50 / IP / day || 5000 chars || Available || <code>user</code> (any named, non-temporary account)
 |}
-
-Enterprise mode's dashboard-access default reflects that an intranet wiki
-typically has far more trusted logged-in staff than a public wiki's
-sysop-only default fits. Set <code>$wgSaintapediaFeedbackAccessGroups</code>
-explicitly to override either mode's default (e.g. keep sysop-only on an
-enterprise wiki).
+The default access group shown above only applies when <code>$wgSaintapediaFeedbackAccessGroups</code> is left at its empty default; setting it explicitly overrides the mode-based default for either mode.
 
 === Main settings ===
-
 ; <code>$wgSaintapediaFeedbackMode</code>
 : <code>public</code> or <code>enterprise</code>. Default: <code>public</code>.
 ; <code>$wgSaintapediaFeedbackNamespaces</code>
 : Namespaces where the widget appears. Default: <code>[ NS_MAIN ]</code>.
-; <code>$wgSaintapediaFeedbackRateLimit</code> / <code>...EnterpriseRateLimit</code>
-: Submissions per hashed IP per day, public/enterprise mode respectively. Defaults: <code>5</code> / <code>50</code>. LocalSettings.php only (F-08) — not wiki-page overridable.
+; <code>$wgSaintapediaFeedbackRateLimit</code>
+: Submissions per hashed IP per day in public mode. LocalSettings-only. Default: <code>5</code>.
+; <code>$wgSaintapediaFeedbackEnterpriseRateLimit</code>
+: Same, in enterprise mode. Default: <code>50</code>.
 ; <code>$wgSaintapediaFeedbackIpHashSecret</code>
-: Dedicated secret for the rate-limit IP hash, HMAC'd with a UTC-date bucket so the hash changes daily and can't link a visitor indefinitely (F-07). Empty (default) falls back to <code>$wgSecretKey</code>; set a dedicated value so this hash can be rotated independently. Never put it on a wiki page.
+: Dedicated secret used to HMAC IPs for rate limiting, combined with a UTC-date bucket. Empty (default) falls back to <code>$wgSecretKey</code>. Set a distinct value so this hash can be rotated without touching the site-wide secret. Keep it in <code>LocalSettings.php</code> or the environment. Default: <code>''</code>.
 ; <code>$wgSaintapediaFeedbackRequireCaptcha</code>
-: <code>null</code> = decide from mode; <code>true</code>/<code>false</code> to force. Default: <code>null</code>. LocalSettings.php only (F-08).
+: <code>null</code> = decide from mode; <code>true</code>/<code>false</code> to force. LocalSettings-only — not wiki-page overridable, as it is a security control. Default: <code>null</code>.
 ; <code>$wgSaintapediaFeedbackEnableEmail</code>
-: Offer an optional contact-email field. Stores a reader-supplied address in plaintext — see [[#Privacy and security|Privacy and security]]. Default: <code>false</code>.
+: Offer an optional contact-email field (also enabled automatically in enterprise mode). Stores a reader-supplied address in plaintext — see [[#Privacy and security|Privacy and security]]. Default: <code>false</code>.
 ; <code>$wgSaintapediaFeedbackContactEmailRetentionDays</code>
-: Days after submission before <code>maintenance/ExpireContactEmails.php</code> clears <code>fb_contact_email</code> (sets it NULL; the rest of the row is kept). Default: <code>0</code> (disabled). Only relevant when contact email is/was enabled.
+: Days after submission before <code>maintenance/ExpireContactEmails.php</code> clears <code>fb_contact_email</code> (sets it to <code>NULL</code>; the rest of the feedback row is kept). <code>0</code> disables the job; it also refuses to run non-dry-run without <code>--days</code> or this setting. Only relevant when contact email is or was enabled. Default: <code>0</code>.
 ; <code>$wgSaintapediaFeedbackNotifyUsers</code>
 : Usernames to notify via Echo. Default: <code>[]</code>.
+; <code>$wgSaintapediaFeedbackNotifyEmail</code>
+: Optional single email address notified on each new submission (needs a working <code>$wgSMTP</code>). Default: <code>false</code>.
 ; <code>$wgSaintapediaFeedbackNotifyWatchers</code>
-: Also notify watchers of the article. Default: <code>true</code>. Only notifies watchers who already pass the dashboard-access check.
+: Also notify watchers of the article who have dashboard access; never notifies anyone who cannot open the dashboard. Capped at 100 eligible watchers per submission (scan capped at 1000 watchlist rows). Default: <code>true</code>.
 ; <code>$wgSaintapediaFeedbackShowPublicCounts</code>
-: Show open/resolved counts to readers. Default: <code>false</code>.
+: Show open/resolved counts to readers, no free text. Default: <code>false</code>.
 ; <code>$wgSaintapediaFeedbackEnableTalkLink</code>
-: Offer a Talk-page link on actioned items. Default: <code>true</code>.
+: Offer a Talk-page link on actioned items; never posts work notes or raw reader comments. Default: <code>true</code>.
 ; <code>$wgSaintapediaFeedbackAccessGroups</code>
-: Groups granted dashboard access. Empty (default) picks a mode-appropriate default — see the Modes table above. LocalSettings.php only (F-08).
+: Groups allowed to manage feedback. LocalSettings-only. Empty (default) picks a mode-appropriate default — <code>sysop</code> for public mode, <code>user</code> for enterprise mode. Set explicitly to override either mode's default.
 ; <code>$wgSaintapediaFeedbackEmailAccessGroups</code> / <code>$wgSaintapediaFeedbackExportAccessGroups</code>
-: Same, for contact-email visibility and for JSON export — both default to <code>[ 'sysop' ]</code> regardless of mode. LocalSettings.php only. A <code>*</code> token is never honored in <code>EmailAccessGroups</code> — contact email can never be made visible to anonymous/everyone, regardless of configuration (F-08).
-; <code>$wgSaintapediaFeedbackEnableLlm</code>
-: Master switch for automated LLM triage. Default: <code>false</code>. Non-dry-run <code>maintenance/ProcessFeedbackLlm.php</code> refuses to post or mark rows processed while this is off, even with a <code>--webhook</code> command-line override.
-; <code>$wgSaintapediaFeedbackLlmWebhook</code> / <code>...Token</code> / <code>...BatchSize</code>
-: Optional webhook for LLM-assisted triage. Defaults: <code>''</code>, <code>''</code>, <code>100</code>. The token is a secret — keep it in <code>LocalSettings.php</code> or the environment.
+: Groups allowed to see the contact-email field, and to use the JSON export, respectively — each independent of dashboard access and of each other. LocalSettings-only. A <code>*</code> token is never honoured for email access, regardless of how it is set: contact email can never be made visible to anonymous users. Default: <code>[ 'sysop' ]</code> each.
+; <code>$wgSaintapediaFeedbackEnableLlm</code>, <code>$wgSaintapediaFeedbackLlmWebhook</code>, <code>...Token</code>, <code>...BatchSize</code>
+: Optional, off-by-default pull job for LLM-assisted triage. See [[#LLM-assisted triage (experimental)|LLM-assisted triage]] below. Defaults: <code>false</code>, <code>''</code>, <code>''</code>, <code>100</code>. The token is a secret — keep it in <code>LocalSettings.php</code> or the environment.
 
-Each remaining <code>MediaWiki:</code> page name (notify-users, show-public-counts, enable-talklink) is itself renameable via the matching <code>*Page</code> variable (for example <code>$wgSaintapediaFeedbackNotifyUsersPage</code>).
+Each remaining overridable <code>MediaWiki:</code> page name is itself renameable via the matching <code>*Page</code> variable (for example <code>$wgSaintapediaFeedbackNotifyUsersPage</code>, default <code>SaintapediaFeedback-notify-users</code>).
 
 === User rights ===
-
-The three rights are '''independent'''. Granting dashboard access does not grant the other two.
-
+The four rights are '''independent'''. Granting dashboard access does not grant the others.
 {| class="wikitable"
 ! Right !! Default !! Grants
 |-
-| <code>saintapediafeedback-view</code> || sysop (public) / any named account (enterprise) || Open the dashboard, process and bulk-action feedback
+| <code>saintapediafeedback-view</code> || sysop || Open the dashboard, process and bulk-action feedback
 |-
 | <code>saintapediafeedback-viewemail</code> || sysop || See the optional contact-email field
 |-
-| <code>saintapediafeedback-export</code> || sysop || Download the JSON export
+| <code>saintapediafeedback-export</code> || sysop || Download the JSON export, including via the <code>Special:SaintapediaFeedback/export</code> HTTP routes
+|-
+| <code>saintapediafeedback-process</code> || sysop || Change feedback status through the API (<code>action=saintapediafeedbackupdate</code>). The dashboard's own status buttons need only <code>saintapediafeedback-view</code>.
 |}
+For bot passwords and OAuth, the grant '''<code>viewfeedback</code>''' covers reading and exporting feedback, and '''<code>processfeedback</code>''' covers changing its status.
+The split exists so a wiki can hand triage to a broad editor group while keeping reader contact details and bulk offline downloads with a smaller one. In enterprise mode, dashboard access defaults to any named account (<code>user</code>) unless <code>$wgSaintapediaFeedbackAccessGroups</code> is set explicitly; email and export access still default to <code>sysop</code> regardless of mode.
 
-The split exists so a wiki can hand triage to a broad editor group while keeping reader contact details and bulk offline downloads with a smaller one.
-
-An '''empty <code>*AccessGroups</code> array is not "nobody"''' — it falls back to the mode-appropriate default (dashboard access) or sysop (email/export). Restricting email or export to nobody takes two steps: revoke the right and point the group list at a dummy token.
-
+'''Getting to "nobody" for email or export takes two steps, not one.''' <code>sysop</code> holds <code>saintapediafeedback-viewemail</code> and <code>saintapediafeedback-export</code> directly via <code>extension.json</code>'s <code>GroupPermissions</code>, independently of the group list. So:
 <syntaxhighlight lang="php">
+// 1. Revoke the right from sysop
 $wgGroupPermissions['sysop']['saintapediafeedback-viewemail'] = false;
+// 2. And point the group list at something no real group matches
 $wgSaintapediaFeedbackEmailAccessGroups = [ 'no-one' ];
 </syntaxhighlight>
+Skipping either step alone still leaves sysop able to see it. The same two-step pattern applies to <code>saintapediafeedback-export</code>.
 
 A block revokes both submission and dashboard access immediately, including for administrators, so no extension-specific ban list is needed.
 
 === Wiki config (MediaWiki: pages) ===
-
-Three operational preferences — not access or anti-abuse controls — can be overridden from pages in the '''MediaWiki:''' namespace, which core restricts to holders of <code>editinterface</code> (by default sysop and interface-admin). One value per line; blank lines, <code>#</code>/<code>;</code> comment lines, inline <code># comments</code>, and a leading wiki-list <code>*</code> are ignored. Changes take effect on save, delete, or move — there is no cache wait.
-
-'''If a page is missing or empty, the PHP value applies.''' Leave a page uncreated unless you intend to override it.
-
+Three non-security operational settings can be overridden from pages in the '''MediaWiki:''' namespace, which core restricts to holders of <code>editinterface</code> (by default sysop and interface-admin). One value per line; blank lines, <code>#</code>/<code>;</code> comment lines, inline <code># comments</code>, and a leading wiki-list <code>*</code> are ignored. Changes take effect on save, delete, or move — there is no cache wait. '''If a page is missing or empty, the PHP value applies.'''
 {| class="wikitable"
 ! Page !! Format !! Overrides
 |-
@@ -198,46 +181,75 @@ Three operational preferences — not access or anti-abuse controls — can be o
 |-
 | <code>MediaWiki:SaintapediaFeedback-enable-talklink</code> || <code>true</code>/<code>false</code> || <code>$wgSaintapediaFeedbackEnableTalkLink</code>
 |}
-
 Boolean pages accept <code>true</code>/<code>yes</code>/<code>on</code>/<code>1</code> and <code>false</code>/<code>no</code>/<code>off</code>/<code>0</code>, case-insensitively; anything else is treated as no override.
 
-'''Access, contact-email visibility, export access, the rate limit, and CAPTCHA-required are deliberately NOT on this list''' (2026-09-10 review, F-08). They used to be wiki-page overridable the same way, but that let anyone holding <code>editinterface</code> weaken anti-abuse or access controls with a wiki edit and no deploy or code review. Set <code>$wgSaintapediaFeedbackAccessGroups</code>, <code>EmailAccessGroups</code>, <code>ExportAccessGroups</code>, <code>RateLimit</code>/<code>EnterpriseRateLimit</code>, and <code>RequireCaptcha</code> directly in <code>LocalSettings.php</code> instead.
-
-'''Never put a secret on a MediaWiki: page.''' Those pages are world-readable even though editing them is restricted. The hCaptcha secret key, the dedicated IP-hash secret, and the LLM webhook token are deliberately not overridable on-wiki.
+'''Dashboard/email/export access, the rate limit, and the captcha requirement are not configurable from a <code>MediaWiki:</code> page''' — set them in <code>LocalSettings.php</code> only. Those pages are world-readable even though editing them is restricted, and access/abuse controls being editable by any <code>editinterface</code> holder without a deploy or code review was judged too risky to keep on-wiki; this is why the override path for those five settings was removed.
 
 == Usage ==
-
 ; Readers
 : The floating button on an article, or '''Tools → Improve this article'''.
 ; Editors
 : '''Special:SaintapediaFeedback''', or '''Tools → Page feedback''' on an article for that page's items. The default filter is '''New'''.
 ; Per article
 : <code>Special:SaintapediaFeedback/&lt;pageid&gt;</code>
-; Per-item history
-: <code>Special:SaintapediaFeedback/detail/&lt;id&gt;</code> — full status-transition history, not just the last change.
+; Per item history
+: <code>Special:SaintapediaFeedback/detail/&lt;id&gt;</code>
+; JSON export
+: <code>Special:SaintapediaFeedback/export</code> (current dashboard filters) or <code>Special:SaintapediaFeedback/export/&lt;pageid&gt;</code> (one page). Requires both dashboard access and the separate export right.
 ; Public resolutions
 : <code>Special:SaintapediaFeedback/resolutions/&lt;pageid&gt;</code> — curated summaries only.
 
 Submissions from the widget go through the API module <code>action=saintapediafeedback</code>.
 
-== Privacy and security ==
+=== API ===
 
-* '''IP addresses are never stored in plaintext.''' Rate limiting uses an HMAC of the address over a dedicated, rotatable secret plus a UTC-date bucket, so the stored hash changes every day and cannot link a visitor indefinitely.
-* '''The contact-email field is off by default.''' Enabling it stores a reader-supplied address in plaintext in the database. Decide who should be able to read it before switching it on, and set <code>$wgSaintapediaFeedbackContactEmailRetentionDays</code> plus schedule <code>maintenance/ExpireContactEmails.php</code> if you want it to age out automatically.
-* '''The JSON export contains neither contact emails nor IP hashes.''' Export access and email visibility are separate rights so that bulk download cannot become a way around the email restriction.
-* '''Echo notifications never carry the raw reader comment.''' A notification links back to the dashboard; the comment itself is only ever visible there, to someone who currently passes the access check.
-* '''Contact-email visibility can never be made public.''' A <code>*</code> token in <code>$wgSaintapediaFeedbackEmailAccessGroups</code> is always ignored, regardless of how it got there.
-* '''Captcha-required and the rate limit are security controls''' and, as of this review, are LocalSettings.php-only — not wiki-page overridable, so weakening them requires a deploy and code review, not just a wiki edit.
-* '''Captcha fails closed.''' If a captcha is required but ConfirmEdit/hCaptcha is unavailable or misconfigured, submissions are rejected rather than silently accepted.
+; <code>action=query&list=saintapediafeedback</code> (prefix <code>spf</code>, since 1.10.0)
+: Read-only list of feedback for bots and scripts, with the same fields as the JSON export. Filters for status, category, page, search text and date; up to 500 per request, continued with <code>spfcontinue</code>. Needs <code>saintapediafeedback-view</code> and <code>saintapediafeedback-export</code> (grant <code>viewfeedback</code>). Contact email is included only with <code>spfincludeemail</code> and the email right. <code>spfincluderesolution=1</code> adds the work note, the resolution summary and whether it is public, and who last changed the status and when (1.11.0).
+; <code>action=saintapediafeedbackupdate</code> (POST with a CSRF token, since 1.11.0)
+: Sets <code>reviewed</code>, <code>actioned</code> or <code>dismissed</code> on up to 50 ids, with an optional private work note and, for <code>actioned</code>, a resolution summary. It writes the same status history as the dashboard. Unlike the dashboard, <code>actioned</code> is private unless <code>public=1</code>. If any id is unknown, nothing is written. Needs <code>saintapediafeedback-process</code> (grant <code>processfeedback</code>). It can be rate-limited with the <code>$wgRateLimits</code> key <code>saintapediafeedback-update</code>.
+
+== Upgrade notes ==
+Pin production installs to a release tag. Current tag is <code>v1.12.0</code> (2026-12-18).
+; From 1.11.0 to 1.12.0
+: Requires MediaWiki 1.43 or later. No schema change; <code>update.php</code> is not required. Adds MediaWiki 1.47 support.
+; From 1.9.1 to 1.11.0
+: No schema change; <code>update.php</code> is not required. 1.10.0 adds the read API and the new-feedback notice; 1.11.0 adds the status-update API, the <code>saintapediafeedback-process</code> right and the <code>processfeedback</code> grant.
+
+; From 1.9.0 to 1.9.1
+: No schema change; <code>update.php</code> is not required. On MediaWiki 1.44+, 1.9.0 could insert a feedback row and then return <code>internal_api_error_TypeError</code> because five files still imported the removed global <code>Title</code> alias. Readers who saw that error and retried may have created a duplicate row; check the dashboard after upgrading. Notification failures are now isolated so they cannot turn a successful insert into an API error.
+; From before 1.9.0
+: '''Enterprise mode access widens''' if <code>$wgSaintapediaFeedbackAccessGroups</code> was never set — from sysop-only to any named account. Pin it to <code>[ 'sysop' ]</code> before upgrading if you want the old default. Because <code>$wgSaintapediaFeedbackNotifyWatchers</code> defaults to <code>true</code>, those newly eligible accounts also start receiving Echo alerts on pages they watch. Public mode is unchanged. Email and export access stay sysop-only regardless of mode.
+: <code>MediaWiki:SaintapediaFeedback-access</code>, <code>-email-access</code>, <code>-export-access</code>, <code>-ratelimit</code>, and <code>-require-captcha</code> '''now do nothing'''. Move any non-default values into <code>LocalSettings.php</code>. The matching <code>$wgSaintapediaFeedback*Page</code> variables for those five settings no longer exist — remove them if present.
+; From before 1.8.0
+: Run <code>update.php</code>. 1.8.0 registers indexes that older installs may be missing if a combined ALTER+INDEX patch aborted mid-run.
+
+== LLM-assisted triage (experimental) ==
+The extension can export feedback for offline or LLM-assisted analysis, and optionally ships an automated pull job. As of the project's own review notes (dated 2026-09-10 in the repository), the automated path has open issues and is '''not recommended for production use''' yet:
+* The job only fires when <code>$wgSaintapediaFeedbackEnableLlm</code> is set to <code>true</code>; it defaults to <code>false</code> and <code>maintenance/ProcessFeedbackLlm.php --dry-run</code> works regardless of the switch, printing the batch without posting or marking anything processed.
+* The runner currently marks the '''entire''' requested batch as processed on any HTTP 2xx from the webhook, without validating which items the far end actually accepted.
+* Fields sent to the webhook are limited to id, page ID/title, categories, comment, timestamp, and status — never raw IP hashes or contact email.
+* The repository includes an example sidecar (in <code>sidecar/</code>) that calls a third-party model API; the wiki itself never holds a model key.
+
+Editors can always use '''Export as JSON''' from the dashboard for manual or offline analysis without enabling the automated job.
+
+== Privacy and security ==
+* '''IP addresses are never stored in plaintext.''' Rate limiting uses an HMAC of the address over a dedicated secret (<code>$wgSaintapediaFeedbackIpHashSecret</code>, falling back to <code>$wgSecretKey</code>) plus a UTC-date bucket, so the same address hashes differently each day and is not a stable long-lived identifier. The daily cap counts both today's and yesterday's hash for that address, so the bucket does not reset the limit at UTC midnight.
+* '''The contact-email field is off by default.''' Enabling it stores a reader-supplied address in plaintext in the database. Decide who should be able to read it before switching it on, and treat it as personal data for retention purposes; <code>$wgSaintapediaFeedbackContactEmailRetentionDays</code> and <code>maintenance/ExpireContactEmails.php</code> can automatically clear it after a set number of days.
+* '''The JSON export contains neither contact emails nor IP hashes.''' Export access and email visibility are separate rights so that bulk download cannot become a way around the email restriction. A <code>*</code> token is never honoured for email access under any configuration.
+* '''Echo notifications do not store the raw reader comment.''' They point the recipient at the dashboard instead.
+* '''Dashboard access, the rate limit, and the captcha requirement are configured only in <code>LocalSettings.php</code>''', not on-wiki, because they are security controls rather than editorial preferences.
+* '''Captcha fails closed on a read error.''' The other overridable settings (notify users, public counts, Talk link) fall back to their PHP values instead if their config page can't be read.
 * A rate limit alone will not stop an attacker rotating IPs or using a VPN — hCaptcha is the real backstop against scripted abuse.
+* If the optional LLM pull job is enabled, review [[#LLM-assisted triage (experimental)|LLM-assisted triage]] above before doing so on a production wiki.
 
 == See also ==
-
 * {{ll|Extension:ConfirmEdit|ConfirmEdit}} — captcha backend
+* [[Extension:SaintapediaDrilldown]]
+* [[Extension:WantedSort]]
+* [[Extension:SaintapediaGraph]]
 * {{ll|Extension:Echo|Echo}} — notifications
 * [https://github.com/Saintapedia/SaintapediaFeedback/blob/main/docs/PUBLIC-DEPLOYMENT.md Public deployment runbook]
+* [https://github.com/Saintapedia/SaintapediaFeedback/blob/main/docs/LLM.md LLM pipeline notes]
 * [https://github.com/Saintapedia/SaintapediaFeedback/issues Issue tracker]
-
-{{Used by}}
 
 [[Category:Extensions by Saintapedia{{#translation:}}]]
