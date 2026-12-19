@@ -4,7 +4,10 @@ Releases are tagged. Pin a production wiki to a tag, not to floating `main`.
 
 Versions before 1.8.0 were not changelogged; their history is in git.
 
-## Unreleased
+## 1.12.0 — 2026-12-18
+
+MediaWiki 1.47 support. The minimum is now MediaWiki 1.43 (was 1.39). No
+schema change; `update.php` is not required for this release.
 
 ### Fixed
 
@@ -12,6 +15,16 @@ Versions before 1.8.0 were not changelogged; their history is in git.
   takes only the name (restriction via `getRestriction()`), namespaced `Html`,
   ConfirmEdit captcha obtained through `ConfirmEditCaptchaFactory` when present,
   special page alias file added.
+- ConfirmEdit's `canSkipCaptcha()` is called with the arguments each version
+  declares: the user and the config on 1.43, the user only on 1.47.
+
+### Changed
+
+- Requires MediaWiki 1.43 or later (`extension.json` `>= 1.43.0`). Tested on
+  MediaWiki 1.43 and 1.47.
+- Special:Version links to
+  [Extension:SaintapediaFeedback](https://www.mediawiki.org/wiki/Extension:SaintapediaFeedback)
+  on mediawiki.org instead of the GitHub repository.
 
 ## 1.11.0 — 2026-11-19
 
