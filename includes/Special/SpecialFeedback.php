@@ -3,12 +3,12 @@
 namespace MediaWiki\Extension\SaintapediaFeedback\Special;
 
 use ErrorPageError;
-use Html;
 use MediaWiki\Extension\SaintapediaFeedback\FeedbackAccess;
 use MediaWiki\Extension\SaintapediaFeedback\FeedbackFilters;
 use MediaWiki\Extension\SaintapediaFeedback\FeedbackStore;
 use MediaWiki\Extension\SaintapediaFeedback\FeedbackWikiConfig;
 use MediaWiki\Extension\SaintapediaFeedback\TalkLinkPoster;
+use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
 use PermissionsError;
@@ -37,9 +37,23 @@ class SpecialFeedback extends SpecialPage {
 	public function __construct( FeedbackStore $store, TitleFactory $titleFactory ) {
 		// Restriction right kept for Special:ListGroupRights / LocalSettings;
 		// actual access is FeedbackAccess (wiki page + defaults + explicit right).
-		parent::__construct( 'SaintapediaFeedback', 'saintapediafeedback-view' );
+		// MW 1.47 removed the $restriction constructor parameter; 1.43 reads the
+		// property it sets (isRestricted()), so pass it there and override
+		// getRestriction() for 1.47.
+		if ( version_compare( MW_VERSION, '1.47', '<' ) ) {
+			parent::__construct( 'SaintapediaFeedback', 'saintapediafeedback-view' );
+		} else {
+			parent::__construct( 'SaintapediaFeedback' );
+		}
 		$this->store = $store;
 		$this->titleFactory = $titleFactory;
+	}
+
+	/**
+	 * @return string
+	 */
+	public function getRestriction(): string {
+		return 'saintapediafeedback-view';
 	}
 
 	/**

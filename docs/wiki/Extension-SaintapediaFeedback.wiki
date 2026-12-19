@@ -20,7 +20,7 @@
 | maintainer      = [[User:PhotographerTom|Tom O'Neill]]
 | version         = 1.9.0
 | update          = 2026-09-11
-| mediawiki       = 1.39+
+| mediawiki       = 1.43+
 | php             = 7.4+
 | needs-updatephp = Yes
 | license         = GPL-2.0-or-later
