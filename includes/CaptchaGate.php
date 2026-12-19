@@ -8,6 +8,7 @@ use MediaWiki\Extension\ConfirmEdit\hCaptcha\HCaptcha;
 use MediaWiki\Extension\ConfirmEdit\Hooks as ConfirmEditHooks;
 use MediaWiki\MediaWikiServices;
 use OutputPage;
+use ReflectionMethod;
 use User;
 use WebRequest;
 
@@ -67,11 +68,19 @@ class CaptchaGate {
 			// Still "must" — API will fail closed.
 			return true;
 		}
-		$captcha = self::getCaptcha();
-		if ( $captcha->canSkipCaptcha( $user, $config ) ) {
-			return false;
+		return !self::canSkipCaptcha( self::getCaptcha(), $user, $config );
+	}
+
+	/**
+	 * ConfirmEdit's canSkipCaptcha() takes ( $user, Config $config ) on MW 1.43
+	 * and ( User $user ) on 1.47. Pass the config only where it is declared.
+	 */
+	private static function canSkipCaptcha( $captcha, User $user, Config $config ): bool {
+		$method = new ReflectionMethod( $captcha, 'canSkipCaptcha' );
+		if ( $method->getNumberOfParameters() >= 2 ) {
+			return (bool)$captcha->canSkipCaptcha( $user, $config );
 		}
-		return true;
+		return (bool)$captcha->canSkipCaptcha( $user );
 	}
 
 	/**
